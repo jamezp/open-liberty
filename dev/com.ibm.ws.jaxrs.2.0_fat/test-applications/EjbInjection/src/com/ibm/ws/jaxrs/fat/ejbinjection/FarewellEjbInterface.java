@@ -9,8 +9,11 @@
  *******************************************************************************/
 package com.ibm.ws.jaxrs.fat.ejbinjection;
 
-public interface EjbInjectionBeanInterface2 {
+import javax.ws.rs.GET;
 
+public interface FarewellEjbInterface {
+
+    @GET
     public String goodbye();
 
 }

@@ -16,19 +16,23 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.Type;
 
 import javax.decorator.Decorator;
 import javax.enterprise.event.Observes;
 import javax.enterprise.inject.spi.AnnotatedType;
+import javax.enterprise.inject.spi.Bean;
 import javax.enterprise.inject.spi.BeanManager;
 import javax.enterprise.inject.spi.Extension;
 import javax.enterprise.inject.spi.ProcessAnnotatedType;
+import javax.enterprise.inject.spi.ProcessSessionBean;
 import javax.enterprise.inject.spi.WithAnnotations;
 import javax.ws.rs.Path;
 import javax.ws.rs.core.Application;
 import javax.ws.rs.ext.Provider;
 
 import org.jboss.resteasy.cdi.ResteasyCdiExtension;
+import org.jboss.resteasy.cdi.Utils;
 import org.jboss.resteasy.cdi.i18n.LogMessages;
 import org.jboss.resteasy.cdi.i18n.Messages;
 
@@ -139,5 +143,45 @@ public class LibertyResteasyCdiExtension extends ResteasyCdiExtension implements
           return true;
        }
        return Modifier.isPrivate(constructor.getModifiers());
+    }
+    
+    public <T> void observeSessionBeans(@Observes ProcessSessionBean<T> event)
+    {
+       Bean<Object> sessionBean = event.getBean();
+       debug("sessionBean=" + sessionBean);
+       
+       for (Type type : sessionBean.getTypes())
+       {
+           debug("type=" + type);
+           debug("instanceof=" + (type instanceof Class<?>));
+           debug("isInterface=" + ((Class<?>) type).isInterface());
+          if ((type instanceof Class<?>) && ((Class<?>) type).isInterface())
+          {
+              Class<?> clazz = (Class<?>) type;
+              debug("isJaxrsAnnotatedClass=" + Utils.isJaxrsAnnotatedClass(clazz));
+             
+             if (Utils.isJaxrsAnnotatedClass(clazz))
+             {
+                debug("putting in sessionBeanInterface, bean=" + sessionBean.getBeanClass());
+                this.getSessionBeanInterface().put(sessionBean.getBeanClass(), type);
+             }
+          }
+       }
+       
+//       super.observeSessionBeans(event);
+
+       debug("getSessionBeanInterface=" + this.getSessionBeanInterface());
+    }
+    
+    private void debug(String message) {
+        boolean print = true; // allows me to turn of debug for this class without deleting statments
+        if (print) {
+            StackTraceElement[] stackTrace = Thread.currentThread().getStackTrace();
+            // Index 0 is getStackTrace(), 1 is this method (debug), 2 is the caller
+            StackTraceElement caller = stackTrace[2];
+            String methodName = caller.getMethodName();
+            int lineNumber = caller.getLineNumber();
+            System.out.println("Adam: " + this.getClass().getSimpleName() + "." + methodName + "()#L" + lineNumber + " - " + message );
+        }
     }
 }
