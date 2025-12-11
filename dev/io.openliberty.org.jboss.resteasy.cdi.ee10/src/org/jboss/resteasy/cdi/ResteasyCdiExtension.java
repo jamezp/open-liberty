@@ -27,7 +27,9 @@ import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
 import java.security.AccessController;
 import java.security.PrivilegedAction;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -51,6 +53,7 @@ import jakarta.enterprise.inject.spi.ProcessInjectionTarget;
 import jakarta.enterprise.inject.spi.ProcessSessionBean;
 import jakarta.enterprise.inject.spi.WithAnnotations;
 import jakarta.enterprise.util.AnnotationLiteral;
+import jakarta.ws.rs.HttpMethod;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.client.Client;
 import jakarta.ws.rs.client.ClientBuilder;
@@ -261,9 +264,10 @@ public class ResteasyCdiExtension implements Extension {
         for (Type type : bean.getTypes()) {
             if ((type instanceof Class<?>) && ((Class<?>) type).isInterface()) {
                 Class<?> clazz = (Class<?>) type;
-                if (Utils.isJaxrsAnnotatedClass(clazz)) {
-                    sessionBeanInterface.put(bean.getBeanClass(), type);
-                    LogMessages.LOGGER.debug(Messages.MESSAGES.typeWillBeUsedForLookup(type, bean.getBeanClass()));
+                final Class<?> implType  = bean.getBeanClass();
+                if (isJaxrsAnnotatedClass(clazz, implType)) {
+                    sessionBeanInterface.put(implType, type);
+                    LogMessages.LOGGER.debug(Messages.MESSAGES.typeWillBeUsedForLookup(type, implType));
                     return;
                 }
             }
@@ -360,5 +364,29 @@ public class ResteasyCdiExtension implements Extension {
             }
             return result;
         });
+    }
+
+    private static boolean isJaxrsAnnotatedClass(Class<?> localType, final Class<?> implType) {
+        for (Method method : localType.getMethods()) {
+            if (method.isAnnotationPresent(Path.class)) {
+                return true;
+            }
+            for (Annotation annotation : method.getAnnotations()) {
+                if (annotation.annotationType().isAnnotationPresent(HttpMethod.class)) {
+                    return true;
+                }
+            }
+        }
+        for (Method method : implType.getMethods()) {
+            if (method.isAnnotationPresent(Path.class)) {
+                return true;
+            }
+            for (Annotation annotation : method.getAnnotations()) {
+                if (annotation.annotationType().isAnnotationPresent(HttpMethod.class)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }
